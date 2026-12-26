@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Random LeetCode practice</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#193535;font:16px/1.5 system-ui}main{max-width:960px;margin:auto;padding:24px 16px 60px}header{background:#103b3c;color:white;padding:24px;border-radius:16px}h1,h2,h3{line-height:1.2;margin:6px 0 12px}a{color:#11614f;font-weight:600}header a{color:#c0f2dc}nav,.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}nav{margin:18px 0}article,section{background:white;border:1px solid #d6e2da;border-radius:14px;padding:18px;margin:14px 0}button,select,input{font:inherit;border:1px solid #b8ccc3;border-radius:8px;padding:9px;background:white;color:inherit;max-width:100%}button{cursor:pointer;font-weight:600}.primary{background:#12654f;color:white}.muted,small{color:#49665e}label{display:inline-flex;align-items:center;gap:6px}input[type=checkbox]{accent-color:#12654f;width:19px;height:19px}#groups article{background:#f5f8f4}.chip{display:inline-block;padding:4px 10px;background:#dcece1;border-radius:20px;margin:4px}.chip button{padding:0 5px;border:0;background:transparent}.easy{color:#137154}.medium{color:#915600}.hard{color:#ad3043}#results article{display:flex;gap:12px;align-items:start;justify-content:space-between}#results a{font-size:19px}#results .row{justify-content:end}p{margin:8px 0}button:disabled{opacity:.5;cursor:default}
+</style>
+<main>
+<header><small style="color:#bcebd6">PRACTICE</small><h1>Random LeetCode</h1><p>Build a daily set from the available problem catalog.</p><a href="../index.html">Daily study</a> · <a href="Today.html">Scheduled LeetCode</a></header>
+<nav><a href="Today.html">Scheduled problems</a><strong>Random practice</strong></nav>
+<section>
+<h2>Choose your problems</h2>
+<div class="row"><label>Difficulty <select id="difficulty"><option value="">Any</option><option>easy</option><option>medium</option><option>hard</option></select></label>
+<label>Count <select id="amount"><option>1</option><option>3</option><option>5</option><option>10</option></select></label>
+<label><input id="excludeDone" type="checkbox"> Skip completed here</label></div>
+<h3 style="margin-top:20px">Topic filters</h3>
+<p class="muted">Leave groups empty for all problems. Each group can require all topics or any topic. A problem needs to match at least one group.</p>
+<div id="groups"></div>
+<button id="addGroup">Add OR group</button>
+<p><label>Exclude topic <select id="exclude"><option value="">None</option></select></label></p>
+<div class="row"><button class="primary" id="daily">Daily draw</button><button id="random">Random draw</button><button id="reset">Reset filters</button></div>
+<p id="match" class="muted" aria-live="polite"></p>
+</section>
+<div class="row"><h2 style="margin-right:auto">Your set</h2><button id="history">Show completed</button></div>
+<div id="results" aria-live="polite"></div>
+<p class="muted">Catalog compiled from community LeetCode topic lists. Coverage is limited to the available catalog. Problem links open LeetCode. Checkmarks are saved in this browser.</p>
+<p><a href="https://github.com/liquidslr/leetcode-company-wise-problems">Catalog source</a></p>
+</main>
+<script>
+const $=id=>document.getElementById(id),key='prep-random-done-v1'
+let catalog=[],topics=[],groups=[{mode:'all',topics:[]}],done={},last=[],showDone=false
+try{done=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+const el=(tag,text)=>{let x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x}
+function option(value,label){let o=el('option',label);o.value=value;return o}
+function button(label,fn){let b=el('button',label);b.type='button';b.onclick=fn;return b}
+function filters(){
+ let active=groups.filter(g=>g.topics.length),level=$('difficulty').value,exclude=$('exclude').value
+ return catalog.filter(p=>(!level||p.difficulty===level)&&(!exclude||!p.topics.includes(exclude))&&(!$('excludeDone').checked||!done[p.slug])&&(!active.length||active.some(g=>g.mode==='all'?g.topics.every(t=>p.topics.includes(t)):g.topics.some(t=>p.topics.includes(t)))))
+}
+function update(){let n=filters().length;$('match').textContent=n.toLocaleString()+' matching problems';$('daily').disabled=$('random').disabled=!n}
+function renderGroups(){
+ $('groups').replaceChildren()
+ groups.forEach((g,i)=>{
+ let box=el('article'),row=el('div');row.className='row'
+ row.append(el('strong','Group '+(i+1)))
+ let mode=el('select');mode.append(option('all','AND · all topics'),option('any','OR · any topic'));mode.value=g.mode;mode.onchange=()=>{g.mode=mode.value;update()};row.append(mode)
+ if(groups.length>1)row.append(button('Remove group',()=>{groups.splice(i,1);renderGroups();update()}))
+ box.append(row)
+ let search=el('input');search.placeholder='Find a topic';search.setAttribute('aria-label','Find topic in group '+(i+1))
+ let select=el('select');select.setAttribute('aria-label','Add topic to group '+(i+1))
+ function choices(){select.replaceChildren(option('','Add topic…'));topics.filter(t=>!g.topics.includes(t)&&t.toLowerCase().includes(search.value.toLowerCase())).forEach(t=>select.append(option(t,t)))}
+ search.oninput=choices;select.onchange=()=>{if(select.value){g.topics.push(select.value);renderGroups();update()}}
+ choices();let controls=el('div');controls.className='row';controls.append(search,select);box.append(controls)
+ g.topics.forEach(t=>{let chip=el('span');chip.className='chip';chip.append(el('span',t),button('×',()=>{g.topics=g.topics.filter(x=>x!==t);renderGroups();update()}));box.append(chip)})
+ $('groups').append(box)
+ })
+}
+function hash(s){let h=2166136261;for(let c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function seeded(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
+function draw(daily){
+ let a=filters(),date=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})
+ let seed=daily?hash(date+JSON.stringify(groups)+$('difficulty').value):crypto.getRandomValues(new Uint32Array(1))[0]
+ let rand=seeded(seed)
+ for(let i=a.length-1;i>0;i--){let j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ last=a.slice(0,Number($('amount').value));showDone=false;render(last,daily?'Daily draw · '+date:'Random draw')
+}
+function render(items,title){
+ $('results').replaceChildren(el('h3',title))
+ if(!items.length){$('results').append(el('p','No problems to display.'));return}
+ items.forEach(p=>{
+ let card=el('article'),info=el('div'),link=el('a',(p.id?'#'+p.id+' ':'')+p.name)
+ link.href='https://leetcode.com/problems/'+p.slug+'/';link.target='_blank';link.rel='noopener'
+ let level=el('p',p.difficulty);level.className=p.difficulty
+ info.append(link,level,el('small',p.topics.join(' · ')))
+ let label=el('label'),check=el('input');check.type='checkbox';check.checked=!!done[p.slug]
+ check.onchange=()=>{if(check.checked)done[p.slug]=true;else delete done[p.slug];try{localStorage.setItem(key,JSON.stringify(done))}catch{}update()}
+ label.append(check,el('span','Done'));card.append(info,label);$('results').append(card)
+ })
+}
+$('addGroup').onclick=()=>{groups.push({mode:'all',topics:[]});renderGroups();update()}
+$('reset').onclick=()=>{groups=[{mode:'all',topics:[]}];$('difficulty').value='';$('exclude').value='';$('excludeDone').checked=false;$('amount').value='1';renderGroups();update()}
+$('daily').onclick=()=>draw(true);$('random').onclick=()=>draw(false)
+$('history').onclick=()=>{showDone=!showDone;if(showDone){render(catalog.filter(p=>done[p.slug]),'Completed problems');$('history').textContent='Back to set'}else{render(last,'Your set');$('history').textContent='Show completed'}}
+;['difficulty','exclude','excludeDone'].forEach(id=>$(id).onchange=update)
+fetch('../problems.json').then(r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{
+ catalog=data;topics=[...new Set(data.flatMap(p=>p.topics))].sort()
+ topics.forEach(t=>$('exclude').append(option(t,t)))
+ renderGroups();update();draw(true)
+}).catch(()=>{$('match').textContent='Could not load the problem catalog. Refresh the page.'})
+</script></html>
